@@ -423,6 +423,12 @@ final class AICoachEngine: ObservableObject {
         return provider == .custom ? "" : nil
     }
 
+    var connectionTitle: String { "\(provider.displayName) · \(model)" }
+
+    var usesXAIAPIPreset: Bool {
+        provider == .custom && customBaseURL.localizedCaseInsensitiveContains("api.x.ai")
+    }
+
     /// Commit the Custom (local) provider once the user has entered a server URL. Optionally stores a
     /// key first if they pasted one. Pulls the server's live model list so the picker isn't empty.
     func connectCustom() {

@@ -1478,6 +1478,16 @@ final class AppModel: ObservableObject {
         ble.send(.stopHaptics, payload: [0x00])
     }
 
+    /// Stop the wrist buzz and clear the wake notification that is already on screen.
+    /// Tomorrow's alarm stays armed. This does not turn the alarm off.
+    func dismissWakeBuzz() {
+        stopHaptics()
+        #if os(iOS)
+        let ids = ["smart-alarm-wake"] + Self.smartAlarmBackupIds
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+        #endif
+    }
+
     // MARK: - Wrist-buzz mirror notifications (PR #577 , iOS only)
     //
     // iOS can't keep the strap buzz silent in a pocket the way macOS surfaces it on screen, so a wrist

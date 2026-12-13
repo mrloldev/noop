@@ -100,6 +100,11 @@ public struct ScenicHeroBackground: View {
     }
 
     public var body: some View {
+        #if os(iOS)
+        Color.clear
+            .accessibilityHidden(true)
+            .opacity((domain == nil && starCount < 0 && !fadesToBase && scheme == .dark) ? 0 : 1)
+        #else
         ZStack {
             // Radial deep blue-black: lit center → near-black edge.
             RadialGradient(
@@ -123,6 +128,7 @@ public struct ScenicHeroBackground: View {
             }
         }
         .accessibilityHidden(true)
+        #endif
     }
 }
 
@@ -132,7 +138,7 @@ public struct ScenicHeroBackground: View {
         ScenicHeroBackground(domain: .charge)
             .frame(height: 220)
             .overlay(
-                Text("87").font(.system(size: 60, weight: .bold, design: .rounded))
+                Text("87").font(.system(size: 60, weight: .bold, design: .default))
                     .foregroundStyle(StrandPalette.textPrimary)
             )
         ScenicHeroBackground(domain: .rest)

@@ -64,10 +64,18 @@ extension View {
                     HealthView()
                 }
             case .metricExplorer: MetricExplorerView()
+            #if os(iOS)
+            case .workouts: WorkoutHistoryView()
+            #else
             case .workouts: WorkoutsView()
+            #endif
             case .dataSources: DataSourcesView()
             case .stress: StressView()
+            #if os(iOS)
+            case .sleep: SleepNightScreen()
+            #else
             case .sleep: SleepView()
+            #endif
             case .health: HealthView()
             case .hydration: HydrationView()
             case .coupled: CoupledView()

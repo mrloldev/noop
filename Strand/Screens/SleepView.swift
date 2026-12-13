@@ -154,8 +154,8 @@ struct SleepView: View {
         // the normal Sleep canvas. Empty state still gets a plain scaffold title for orientation.
         // Night scene is a FIXED ScrollView topBackground (Home sky pattern): edge-to-edge under the
         // status bar and stable on overscroll — pulling to the top reveals the scene, not surfaceBase.
-        ScreenScaffold(title: resolved == nil ? "Sleep" : nil,
-                       subtitle: resolved == nil ? "Last night, read in two seconds." : nil,
+        ScreenScaffold(title: "Sleep",
+                       subtitle: "Last night.",
                        // PERF (scroll): lazy column — byte-identical layout (LazyVStack == eager VStack
                        // alignment/spacing/header), builds trailing trend/ledger cards on demand. Combined
                        // with dropping the top-level LiveState observation (the sleep-mark card + the
@@ -179,8 +179,6 @@ struct SleepView: View {
                         // in the upper band; the night scene itself is the fixed topBackground.
                         // Customize sits at the end of the hero (not floating in a blank band).
                         restHero(resolved)
-                            .padding(.horizontal, -16)
-                            .padding(.top, -24)
                             .staggeredAppear(index: 0)
                         alarmsEntry
                         // #sleep-layout: the analytical cards render in the user's saved order minus the
@@ -318,19 +316,18 @@ struct SleepView: View {
         // only the row content answers a tap and the card's own padding is dead, so the same edge tap works
         // on Android (where the whole `NoopCard` is clickable) and does nothing here.
         Button { router.openAlarms() } label: {
-            NoopCard(tint: StrandPalette.restColor) {
-                HStack(spacing: NoopMetrics.gap) {
-                    Image(systemName: "alarm.fill")
-                        .foregroundStyle(StrandPalette.restColor)
-                        .accessibilityHidden(true)
-                    Text("Alarms")
-                        .font(StrandFont.headline)
-                        .foregroundStyle(StrandPalette.textPrimary)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .foregroundStyle(StrandPalette.textTertiary)
-                        .accessibilityHidden(true)
-                }
+            HStack(spacing: 12) {
+                Text("Alarms")
+                    .font(StrandFont.body)
+                    .foregroundStyle(StrandPalette.textPrimary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(StrandFont.footnote.weight(.semibold))
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
+            .padding(.vertical, 14)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(StrandPalette.textPrimary.opacity(0.12)).frame(height: 1)
             }
             .contentShape(Rectangle())
         }
@@ -530,49 +527,23 @@ struct SleepView: View {
     private func restHero(_ model: SleepModel) -> some View {
         let night = heroNight(model)
         let score = performanceScore(for: night)
-        VStack(spacing: 0) {
-            Text("Sleep")
-                .font(StrandFont.rounded(24, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.96))
-                .shadow(color: .black.opacity(0.35), radius: 5, y: 1)
-                .padding(.top, 6)
-                .accessibilityAddTraits(.isHeader)
-
+        VStack(spacing: 8) {
             if let score {
-                // Same LiquidVessel gauge as Home (`LiquidTodayView` / `HeroScoreCell`).
-                VStack(spacing: 8) {
-                    LiquidScoreGauge(
-                        score: score,
-                        tint: StrandPalette.restColor,
-                        diameter: 184,
-                        animated: true,
-                        captionText: String(localized: "of 100"),
-                        numberColor: Color.white.opacity(0.98),
-                        captionColor: Color.white.opacity(0.52)
-                    )
-                    Text(sleepScoreWord(score))
-                        .font(StrandFont.subhead.weight(.semibold))
-                        .foregroundStyle(Color.white.opacity(0.90))
-                        .shadow(color: .black.opacity(0.30), radius: 2, y: 1)
-                }
-                .padding(.top, 8)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(String(localized: "Sleep performance \(Int(score.rounded())) of 100, \(sleepScoreWord(score))"))
+                NoopCircleChart(title: "Sleep",
+                                caption: sleepScoreWord(score),
+                                value: score,
+                                fraction: score / 100,
+                                diameter: 148,
+                                format: { "\(Int($0.rounded()))" })
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(String(localized: "Sleep performance \(Int(score.rounded())) of 100, \(sleepScoreWord(score))"))
             } else {
-                VStack(spacing: NoopMetrics.space1) {
-                    CountUpText(
-                        value: night.stages.asleep,
-                        format: { durationText($0) },
-                        font: StrandFont.number(42),
-                        color: Color.white.opacity(0.96)
-                    )
-                    Text("asleep last night")
-                        .font(StrandFont.subhead)
-                        .foregroundStyle(Color.white.opacity(0.72))
-                }
-                .padding(.top, 14)
-                .padding(.bottom, 4)
-                .accessibilityElement(children: .combine)
+                NoopCircleChart(title: "Asleep",
+                                caption: "last night",
+                                value: night.stages.asleep,
+                                fraction: 0,
+                                diameter: 148,
+                                format: { durationText($0) })
             }
 
             SourceBadge(

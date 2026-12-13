@@ -144,6 +144,8 @@ object ExerciseTypes {
         "Judo" to EX.EXERCISE_TYPE_MARTIAL_ARTS,
         // Kiteboarding: board on water; the nearest HC has.
         "Kiteboarding" to EX.EXERCISE_TYPE_SURFING,
+        // Windsurfing: board on water; the nearest Health Connect type is surfing.
+        "Windsurfing" to EX.EXERCISE_TYPE_SURFING,
         "Motocross" to EX.EXERCISE_TYPE_OTHER_WORKOUT,
         "Muay Thai" to EX.EXERCISE_TYPE_MARTIAL_ARTS,
         "Paintball" to EX.EXERCISE_TYPE_OTHER_WORKOUT,

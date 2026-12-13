@@ -22,8 +22,6 @@ struct SettingsView: View {
     @EnvironmentObject var profile: ProfileStore
 
     /// Profile-photo picker selection (PhotosUI). Cleared back to nil once the bytes are loaded.
-    @State private var avatarPickerItem: PhotosPickerItem?
-
     /// Custom background image (#custom-background). The store owns the decoded image + toggles; the
     /// picker selection + the file-importer flag are local UI state.
     @ObservedObject private var backgroundStore = BackgroundImageStore.shared
@@ -251,14 +249,12 @@ struct SettingsView: View {
     /// (S3). Nothing is removed; every section below stays one tap away by expanding this group.
     /// Persisted so it remembers the user's choice; mirrors the Android `noop.settingsAdvancedOpen` key.
     @AppStorage(SettingsDisclosureDefaults.advancedOpenKey) private var advancedOpen = SettingsDisclosureDefaults.advancedOpenDefault
+    /// Waist, heart-rate zones, day cycle, and step calibration stay off the profile until asked for.
+    @State private var profileDetails = false
 
     var body: some View {
         ScreenScaffold(title: "Settings",
-                       subtitle: "Your numbers, your strap, and how NOOP works. All on \(Platform.deviceNounPhrase).",
-                       // The day-of-sky liquid backdrop, matching Today / Health / Sleep / Trends / Devices:
-                       // a fixed, full-bleed time-of-day sky behind the scroll content (it does not scroll).
-                       // Settings' own frosted cards sit on the dark canvas below the sky band, unchanged.
-                       topBackground: liquidScaffoldSky()) {
+                       subtitle: "Profile, units, and the strap.") {
             VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
                 // Everyday sections stay expanded (S3): the ones a first-run user actually needs.
                 profileCard.staggeredAppear(index: 0)
@@ -364,11 +360,10 @@ struct SettingsView: View {
         SettingsSection(
             icon: "person.fill",
             title: "Profile",
-            blurb: "These power your heart-rate zones, calorie estimates and recovery baselines. Keep them accurate."
+            blurb: "Date of birth, sex, weight, and height."
         ) {
-            VStack(spacing: 0) {
-                profilePhotoRow
-                rowDivider
+            VStack(alignment: .leading, spacing: 8) {
+                NoopSmallCard {
                 FormRow(label: "Date of birth") {
                     HStack(spacing: 12) {
                         Text("\(profile.age)")
@@ -385,7 +380,8 @@ struct SettingsView: View {
                             .accessibilityLabel("Date of birth, age \(profile.age) years")
                     }
                 }
-                rowDivider
+                }
+                NoopSmallCard {
                 FormRow(label: "Sex") {
                     Picker("Sex", selection: $profile.sex) {
                         Text("Male").tag("male")
@@ -401,7 +397,8 @@ struct SettingsView: View {
                     .tint(StrandPalette.accent)
                     .accessibilityLabel("Sex")
                 }
-                rowDivider
+                }
+                NoopSmallCard {
                 FormRow(label: "Weight") {
                     // Imperial mode steps in pounds and stores the kg equivalent; metric steps in kg.
                     if unitSystem == .imperial {
@@ -412,7 +409,8 @@ struct SettingsView: View {
                                      accessibility: String(localized: "Weight in kilograms"))
                     }
                 }
-                rowDivider
+                }
+                NoopSmallCard {
                 FormRow(label: "Height") {
                     // Imperial mode steps in whole inches and stores the cm equivalent; metric steps in cm.
                     if unitSystem == .imperial {
@@ -423,12 +421,25 @@ struct SettingsView: View {
                                      accessibility: String(localized: "Height in centimetres"))
                     }
                 }
-                rowDivider
-                // Waist (optional). Unlike the rows above it, an empty waist is valid (0 = unset).
-                // VO₂max is ALWAYS offered (the Uth HR-ratio fallback needs no waist, #1391); a waist just
-                // upgrades it to the more accurate Nes waist-based estimate. It does NOT sharpen the Fitness
-                // Age itself (the body term cancels in the Nes model), so the note says it makes VO₂max more
-                // accurate rather than implying it tunes the age.
+                }
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { profileDetails.toggle() }
+                } label: {
+                    HStack {
+                        Text(profileDetails ? "Less" : "More")
+                            .font(StrandFont.body)
+                            .foregroundStyle(StrandPalette.textPrimary)
+                        Spacer()
+                        Image(systemName: profileDetails ? "chevron.up" : "chevron.down")
+                            .font(StrandFont.footnote.weight(.semibold))
+                            .foregroundStyle(StrandPalette.textPrimary)
+                    }
+                    .frame(minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(profileDetails ? "Hide extra profile fields" : "Show extra profile fields")
+                if profileDetails {
                 FormRow(label: "Waist (optional)") {
                     // Imperial mode steps in whole inches and stores the cm equivalent; metric steps in cm.
                     if unitSystem == .imperial {
@@ -437,10 +448,6 @@ struct SettingsView: View {
                         waistCentimetresField(waistCm: $profile.waistCm)
                     }
                 }
-                Text("Optional: VO₂max builds from about 4 nights of heart rate; a waist makes it more accurate. The Fitness Age itself doesn't need it. Measure around your middle, at the navel.")
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
                 rowDivider
                 FormRow(label: "Max heart rate") {
                     VStack(alignment: .trailing, spacing: 6) {
@@ -466,10 +473,6 @@ struct SettingsView: View {
                     .accessibilityLabel("Custom HR zones")
                 }
                 if profile.hasCustomHRZones {
-                    Text("Set the BPM where each zone begins. Turn off to restore the default percentage-of-max zones.")
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
                     ForEach(profile.hrZoneThresholds.indices, id: \.self) { index in
                         rowDivider
                         FormRow(label: "Zone \(index + 1) starts") {
@@ -492,12 +495,6 @@ struct SettingsView: View {
                     .labelsHidden()
                     .pickerStyle(.menu)
                 }
-                Text(dayCycleModeRaw == DayCycleMode.midnight.rawValue
-                     ? "Uses a conventional local calendar day from 00:00 to 00:00."
-                     : "Default. Steps and in-progress Effort restart at the beginning of detected main sleep. Naps do not start a new day; missing sleep falls back to local midnight.")
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
                 rowDivider
                 // Step calibration (#139/#132): daily steps = @57 counter ticks ÷ this divisor.
                 // 1.0 = raw pass-through until the true 5/MG tick rate is known. The divisor goes
@@ -518,10 +515,6 @@ struct SettingsView: View {
                             .accessibilityLabel("Step calibration, \(String(format: "%.1f", profile.stepTicksPerStep)) counter ticks per step")
                     }
                 }
-                Text("Counter ticks per step. Leave at 1.0 unless your steps run high. On a WHOOP 5/MG they can run very high (10× or more), so this goes up to 30. Walk a known 1,000 steps and divide NOOP's count by the real count to get your value.")
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
                 rowDivider
                 // Tap-through to the WHOOP 4.0 steps-ESTIMATE calibration (a SEPARATE thing from the
                 // 5/MG @57 counter divisor above): a 4.0 sends no step count, so NOOP estimates steps
@@ -543,59 +536,8 @@ struct SettingsView: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(LiquidPressStyle())
+                .buttonStyle(.plain)
                 .accessibilityLabel("Steps estimate calibration. \(stepsCalibrationSummary). Opens the calibration screen.")
-                Text("For a WHOOP 4.0, which sends no step count: NOOP estimates steps from motion, calibrated to your phone. Tap to see how close it is and adjust it.")
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    /// Compact profile-photo control kept inside the Profile card so the optional avatar does not
-    /// consume a second top-level settings section. PhotosUI works on both supported platforms.
-    private var profilePhotoRow: some View {
-        let hasAvatar = profile.hasAvatar
-        return VStack(alignment: .leading, spacing: NoopMetrics.space2) {
-            HStack(spacing: NoopMetrics.space3) {
-                ProfileAvatarView(
-                    imageData: profile.avatarImageData,
-                    size: NoopMetrics.profileAvatarDiameter
-                )
-                    .accessibilityLabel(hasAvatar ? "Your profile photo" : "No profile photo set")
-
-                PhotosPicker(selection: $avatarPickerItem, matching: .images) {
-                    Text(hasAvatar ? "Change photo" : "Choose photo")
-                }
-                .buttonStyle(NoopButtonStyle(.secondary, fullWidth: true))
-
-                if hasAvatar {
-                    Button {
-                        profile.clearAvatar()
-                    } label: {
-                        Image(systemName: "trash")
-                    }
-                    .buttonStyle(NoopButtonStyle(.tertiary))
-                    .accessibilityLabel("Remove photo")
-                    .accessibilityHint("Reverts to the default profile icon")
-                }
-            }
-
-            Text("Optional. Add a photo for your avatar. It stays on \(Platform.deviceNounPhrase) and is never uploaded.")
-                .font(StrandFont.footnote)
-                .foregroundStyle(StrandPalette.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        // Load the picked photo's bytes, then hand them to the store (which downscales + persists).
-        // Clearing the selection afterwards lets the user re-pick the same photo if they want.
-        .onChange(of: avatarPickerItem) { newItem in
-            guard let newItem else { return }
-            Task {
-                let data = try? await newItem.loadTransferable(type: Data.self)
-                await MainActor.run {
-                    if let data { profile.setAvatar(data) }
-                    avatarPickerItem = nil
                 }
             }
         }
@@ -2766,9 +2708,8 @@ struct SettingsView: View {
 
     private var rowDivider: some View {
         Rectangle()
-            .fill(StrandPalette.hairline)
+            .fill(StrandPalette.textPrimary.opacity(0.12))
             .frame(height: 1)
-            .padding(.vertical, 4)
     }
 }
 
@@ -2843,26 +2784,15 @@ private struct SettingsSection<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        StrandCard(padding: NoopMetrics.space5) {
-            VStack(alignment: .leading, spacing: NoopMetrics.space4) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Settings").strandOverline()
-                    HStack(spacing: NoopMetrics.space2 + 2) {
-                        Image(systemName: icon)
-                            .foregroundStyle(StrandPalette.accent)
-                            .accessibilityHidden(true)
-                        Text(title)
-                            .font(StrandFont.title2)
-                            .foregroundStyle(StrandPalette.textPrimary)
-                    }
-                }
-                Text(blurb)
-                    .font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                content()
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(StrandFont.title2)
+                .foregroundStyle(StrandPalette.textPrimary)
+                .accessibilityHint(Text(blurb))
+                .accessibilityHidden(icon.isEmpty)
+            content()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -3431,7 +3361,7 @@ private struct FormRow<Control: View>: View {
             control()
                 .layoutPriority(1)
         }
-        .frame(minHeight: 32)
+        .frame(minHeight: 44)
     }
 }
 

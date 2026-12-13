@@ -41,6 +41,7 @@ struct WorkoutSelectionScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @FocusState private var searchFocused: Bool
+    @AppStorage(PersonalDay.mySportsKey) private var mySportsRaw = ""
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
     private var filtered: [WorkoutCatalog.Sport] { WorkoutCatalog.matching(query) }
@@ -48,6 +49,10 @@ struct WorkoutSelectionScreen: View {
         RecentSportsPrefs.recent().compactMap { WorkoutCatalog.sport(named: $0) }
     }
     private var showRecent: Bool { trimmedQuery.isEmpty && !recentSports.isEmpty }
+    private var mySports: [WorkoutCatalog.Sport] {
+        PersonalDay.decodeSports(mySportsRaw).compactMap { WorkoutCatalog.sport(named: $0) }
+    }
+    private var showMine: Bool { trimmedQuery.isEmpty && !mySports.isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -57,6 +62,9 @@ struct WorkoutSelectionScreen: View {
                     WorkoutSearchField(query: $query, isFocused: $searchFocused)
                         .padding(.top, NoopMetrics.space1)
 
+                    if showMine {
+                        mineSection
+                    }
                     if showRecent {
                         recentSection
                     }
@@ -119,6 +127,21 @@ struct WorkoutSelectionScreen: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private var mineSection: some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+            Text("Your sports")
+                .font(StrandFont.overline).tracking(StrandFont.overlineTracking)
+                .foregroundStyle(StrandPalette.textSecondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: NoopMetrics.space2) {
+                    ForEach(mySports) { sport in
+                        RecentWorkoutChip(sport: sport) { select(sport.name) }
+                    }
+                }
+            }
+        }
     }
 
     private var recentSection: some View {

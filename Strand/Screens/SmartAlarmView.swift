@@ -81,10 +81,7 @@ struct SmartAlarmView: View {
     // over a scenic Rest backdrop, so a glance gives the night's shape. It's about winding down to
     // sleep, so it reads in the Rest world (indigo) rather than the brand-green chrome below.
     private var windowHero: some View {
-        ZStack {
-            ScenicHeroBackground(domain: .rest)
-                .clipShape(RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous))
-            VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
                 Text("Tonight").strandOverline()
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
                     heroTime(label: "Wind down",
@@ -144,8 +141,6 @@ struct SmartAlarmView: View {
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(20)
         }
         .accessibilityElement(children: .combine)
     }
@@ -189,20 +184,23 @@ struct SmartAlarmView: View {
     // to keep a backup, and that the louder smart wake lives on Android.
     private var honestyCard: some View {
         StrandCard(padding: 20) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "bell.slash")
-                    .foregroundStyle(StrandPalette.statusWarning)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 6) {
+            DisclosureGroup {
+                Text("The wake-alarm buzzes your wrist from the strap's own firmware. It can't sound a loud alarm. We also schedule a backup notification at your wake time, but a sideloaded app can't sound a guaranteed wake on this device (that needs a critical-alert permission this build doesn't have), so Focus or silent mode can still mute it. Keep your phone's built-in Clock alarm as your real backup. NOOP's phone-based smart wake (light-sleep detection) is available on the Android app. Dismiss stops a buzz that is already going and clears the notification on screen. It does not turn tomorrow's alarm off.")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+            } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "bell.slash")
+                        .foregroundStyle(StrandPalette.statusWarning)
+                        .accessibilityHidden(true)
                     Text("The strap alarm is a silent buzz, not a sound")
                         .font(StrandFont.headline)
                         .foregroundStyle(StrandPalette.textPrimary)
-                    Text("The wake-alarm above buzzes your wrist from the strap's own firmware. It can't sound a loud alarm. We also schedule a backup notification at your wake time, but a sideloaded app can't sound a guaranteed wake on this device (that needs a critical-alert permission this build doesn't have), so Focus or silent mode can still mute it. Keep your phone's built-in Clock alarm as your real backup. NOOP's phone-based smart wake (light-sleep detection) is available on the Android app.")
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .tint(StrandPalette.textSecondary)
         }
     }
 
@@ -231,7 +229,7 @@ struct SmartAlarmView: View {
                         Text("Wake me with a strap buzz")
                             .font(StrandFont.body)
                             .foregroundStyle(StrandPalette.textPrimary)
-                        Text("Arms the strap to buzz at your wake time, even if NOOP is closed. Sends the exact alarm command the official app sends, confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535). Keep a backup alarm for anything you truly can't miss.")
+                        Text("A silent wrist buzz at this time, even if NOOP is closed. It is not a loud alarm, so keep your phone's Clock alarm as a backup.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -256,6 +254,17 @@ struct SmartAlarmView: View {
                             .accessibilityLabel("Strap alarm wake time")
                     }
                     .frame(minHeight: 42)
+                    Button {
+                        model.dismissWakeBuzz()
+                    } label: {
+                        Text("Dismiss buzz")
+                    }
+                    .buttonStyle(NoopButtonStyle(.primary, fullWidth: true))
+                    .accessibilityLabel("Dismiss the wake-up buzz")
+                    Text("Stops the wrist buzz and clears the wake notification already on screen. Tomorrow's alarm stays set.")
+                        .font(StrandFont.footnote)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     // The per-day overrides that re-time THIS alarm (#1864) are edited under the
                     // wind-down card, so read on its own this card can say "10:00" during a week whose
                     // Saturday fires at 20:30. Checking your alarm is exactly what someone opens this

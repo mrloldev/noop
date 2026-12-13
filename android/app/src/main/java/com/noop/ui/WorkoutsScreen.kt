@@ -2621,6 +2621,7 @@ internal fun sportIcon(sport: String): ImageVector = when (sport.lowercase().tri
     "rowing", "row machine" -> Icons.Filled.Rowing
     "kayaking", "stand-up paddleboard" -> Icons.Filled.Kayaking
     "surfing" -> Icons.Filled.Surfing
+    "windsurfing" -> Icons.Filled.Sailing
     "sailing" -> Icons.Filled.Sailing
     "scuba diving" -> Icons.Filled.ScubaDiving
     "skiing" -> Icons.Filled.DownhillSkiing
@@ -2663,6 +2664,7 @@ private fun sportIconFuzzy(sport: String): ImageVector {
         s.contains("swim") || s.contains("water polo") || s.contains("waterpolo") -> Icons.Filled.Pool
         s.contains("row") -> Icons.Filled.Rowing
         s.contains("kayak") || s.contains("paddle") -> Icons.Filled.Kayaking
+        s.contains("windsurf") -> Icons.Filled.Sailing
         s.contains("surf") -> Icons.Filled.Surfing
         s.contains("sail") -> Icons.Filled.Sailing
         s.contains("scuba") || s.contains("dive") -> Icons.Filled.ScubaDiving

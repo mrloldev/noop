@@ -259,6 +259,10 @@ targets:
               CFBundleIconFiles: []
               UIPrerenderedIcon: false
         NSSupportsLiveActivities: true
+        NSCameraUsageDescription: NOOP uses the camera to photograph a meal or scan a product code. The photo stays on this iPhone.
+        NSLocalNetworkUsageDescription: NOOP finds the Grok connector on your Mac so your fitness bot can read today’s numbers and update goals and routines.
+        NSBonjourServices:
+          - _noopgrok._tcp
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:

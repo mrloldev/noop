@@ -78,3 +78,60 @@ public struct GlowRing: View {
         Circle().trim(from: 0, to: max(0.0001, filled)).rotation(.degrees(-90))
     }
 }
+
+/// A score or a goal, drawn as one ring with its name underneath.
+/// The arc is the fraction. The centre is the number. An unknown value stays an empty ring.
+public struct NoopCircleChart: View {
+    public var title: String
+    public var caption: String?
+    public var value: Double?
+    public var fraction: Double
+    public var format: (Double) -> String
+    public var diameter: CGFloat
+    public var lineWidth: CGFloat
+
+    public init(title: String, caption: String? = nil, value: Double?, fraction: Double,
+                diameter: CGFloat = 96, lineWidth: CGFloat = 9,
+                format: @escaping (Double) -> String) {
+        self.title = title
+        self.caption = caption
+        self.value = value
+        self.fraction = fraction
+        self.format = format
+        self.diameter = diameter
+        self.lineWidth = lineWidth
+    }
+
+    public var body: some View {
+        VStack(spacing: 8) {
+            if let value {
+                GlowRing(fraction: fraction, value: value, format: format,
+                         color: StrandPalette.textPrimary, diameter: diameter, lineWidth: lineWidth)
+            } else {
+                ZStack {
+                    Circle()
+                        .stroke(StrandPalette.textPrimary.opacity(0.10),
+                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    Text("—")
+                        .font(GlowRing.centerFont(diameter: diameter))
+                        .foregroundStyle(StrandPalette.textPrimary)
+                }
+                .frame(width: diameter, height: diameter)
+            }
+            Text(title)
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessLabel)
+    }
+
+    private var accessLabel: String {
+        let number = value.map { format($0) } ?? "—"
+        if let caption, !caption.isEmpty { return "\(title), \(number), \(caption)" }
+        return "\(title), \(number)"
+    }
+}

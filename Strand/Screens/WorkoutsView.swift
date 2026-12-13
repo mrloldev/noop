@@ -62,6 +62,7 @@ struct WorkoutsView: View {
     /// Current (the most recent sessions) or Archived (everything older). A view split only: archived rows
     /// stay in the database and are one tap away.
     @State private var scope: Scope = .current
+    @State private var showGym = false
 
     @State private var range: Range = .all
     /// #797: how many trailing days of workouts are currently LOADED into `allRows`. First paint loads
@@ -177,7 +178,7 @@ struct WorkoutsView: View {
         let resolved = effectiveRange
         let unscopedRows = sessions(for: resolved)
         let trendRows = recoveryTrendRows(from: unscopedRows)
-        return ScreenScaffold(title: "Workouts", subtitle: "Every session, threaded together.",
+        return ScreenScaffold(title: "Workouts", subtitle: "Sessions recorded on this phone.",
                        onRefresh: { await repo.refresh() },
                        // PERF: the column ends in the full "All Sessions" log (the breakdown grid, the
                        // zones card, and a row-per-session table). On a large imported history the eager
@@ -194,6 +195,7 @@ struct WorkoutsView: View {
                         : "Loading your sessions…")
                     if loaded {
                         workoutActionRow
+                        MyTrainingSection()
                     }
                 }
             } else {
@@ -207,19 +209,20 @@ struct WorkoutsView: View {
                 let groups = sportGroups(from: windowRows)
                 let zonesSummary = WorkoutZones.summary(from: windowRows)
 
+                if usesCompactSessions {
+                    roomyPhoneDashboard(rows: windowRows, effectiveRange: resolved,
+                                        groups: groups, zonesSummary: zonesSummary)
+                } else {
                 workoutActionRow
+                MyTrainingSection()
                 scopeBar
                 rangeBar(rows: windowRows, effectiveRange: resolved)
                 if let postLogNote { postLogBanner(postLogNote) }
                 effortHero(rows: windowRows, effectiveRange: resolved, groups: groups)
-                summarySection(rows: windowRows, effectiveRange: resolved, groups: groups)
-                heatmapSection()
-                breakdownSection(groups: groups, rows: windowRows)
-                if let z = zonesSummary {
-                    zonesSection(z, totalSessions: windowRows.count)
-                }
-                recoveryTrendSection
                 sessionsSection(rows: windowRows)
+                workoutDetails(rows: windowRows, effectiveRange: resolved,
+                               groups: groups, zonesSummary: zonesSummary)
+                }
             }
         }
         .task(id: repo.refreshSeq) {
@@ -491,7 +494,7 @@ struct WorkoutsView: View {
         .padding(.horizontal, 2)
     }
 
-    private func rangeBar(rows: [WorkoutRow], effectiveRange: Range) -> some View {
+    private func rangeBar(rows: [WorkoutRow], effectiveRange: Range, showsFilters: Bool = true) -> some View {
         let fellBack = effectiveRange != range
         let caption = rangeCaption(rows: rows, effectiveRange: effectiveRange, fellBack: fellBack)
         return VStack(alignment: .leading, spacing: 8) {
@@ -501,7 +504,7 @@ struct WorkoutsView: View {
                 fillsAvailableWidth: true
             ) { $0.label }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            filterBar
+            if showsFilters { filterBar }
             Text(caption)
                 .font(StrandFont.footnote)
                 .foregroundStyle(fellBack ? StrandPalette.statusWarning : StrandPalette.textTertiary)
@@ -575,13 +578,17 @@ struct WorkoutsView: View {
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
             }
             .frame(maxWidth: .infinity)
-            .foregroundStyle(active ? StrandPalette.effortColor : StrandPalette.textSecondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(
-                (active ? StrandPalette.effortColor.opacity(0.14) : StrandPalette.surfaceInset.opacity(0.6)),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
+            .foregroundStyle(active ? StrandPalette.surfaceBase : StrandPalette.textPrimary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(active ? StrandPalette.textPrimary : StrandPalette.surfaceBase)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(StrandPalette.textPrimary.opacity(0.22), lineWidth: 1)
+                    )
+            }
             .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton)
@@ -618,14 +625,48 @@ struct WorkoutsView: View {
     /// Equal-width primary actions share the same content width as every card below them.
     /// #459 / PERF: the live-workout button is `WorkoutStartControl`, a leaf that owns `AppModel` itself
     /// so this screen doesn't have to — see the comment on `profile`/`intelligence` above.
-    private var workoutActionRow: some View {
-        HStack(spacing: NoopMetrics.rowSpacing) {
-            WorkoutStartControl()
-                .frame(maxWidth: .infinity)
-            addWorkoutButton
-                .frame(maxWidth: .infinity)
+    @ViewBuilder private var workoutActionRow: some View {
+        if usesCompactSessions {
+            VStack(alignment: .leading, spacing: 20) {
+                WorkoutStartControl()
+                Button { showGym = true } label: {
+                    NoopSmallCard {
+                        HStack(spacing: 12) {
+                            Image(systemName: "dumbbell")
+                                .font(StrandFont.body.weight(.semibold))
+                                .foregroundStyle(StrandPalette.textPrimary)
+                                .frame(width: 22)
+                            Text("Gym")
+                                .font(StrandFont.body)
+                                .foregroundStyle(StrandPalette.textPrimary)
+                            Spacer(minLength: 12)
+                            Image(systemName: "chevron.right")
+                                .font(StrandFont.footnote.weight(.semibold))
+                                .foregroundStyle(StrandPalette.textSecondary)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Gym")
+                .accessibilityHint("Opens today's gym routine")
+                Button("Add a past workout") { sheet = WorkoutSheetTarget(editing: nil) }
+                    .buttonStyle(.plain)
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .sheet(isPresented: $showGym) {
+                GymTodaySheet()
+            }
+        } else {
+            HStack(spacing: NoopMetrics.rowSpacing) {
+                WorkoutStartControl()
+                    .frame(maxWidth: .infinity)
+                addWorkoutButton
+                    .frame(maxWidth: .infinity)
+            }
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity)
     }
 
     /// The latest session start (anchors every window — windows are relative to the
@@ -742,6 +783,59 @@ struct WorkoutsView: View {
         return .all
     }
 
+    /// Phone layout: the activity list comes first, and the sport filters sit in their own group
+    /// so the screen is not a stack of every control at once.
+    @ViewBuilder
+    private func roomyPhoneDashboard(rows: [WorkoutRow], effectiveRange: Range,
+                                     groups: [SportGroup],
+                                     zonesSummary: WorkoutZones.Summary?) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            workoutActionRow
+            if let postLogNote { postLogBanner(postLogNote) }
+            sessionsSection(rows: rows)
+            MyTrainingSection()
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 20) {
+                    scopeBar
+                    rangeBar(rows: rows, effectiveRange: effectiveRange)
+                }
+                .padding(.top, 16)
+            } label: {
+                Text("Filter")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .tint(StrandPalette.textPrimary)
+            workoutDetails(rows: rows, effectiveRange: effectiveRange,
+                           groups: groups, zonesSummary: zonesSummary)
+        }
+    }
+
+    @ViewBuilder
+    private func workoutDetails(rows: [WorkoutRow], effectiveRange: Range,
+                                groups: [SportGroup],
+                                zonesSummary: WorkoutZones.Summary?) -> some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+                summarySection(rows: rows, effectiveRange: effectiveRange, groups: groups)
+                heatmapSection()
+                breakdownSection(groups: groups, rows: rows)
+                if let z = zonesSummary {
+                    zonesSection(z, totalSessions: rows.count)
+                }
+                recoveryTrendSection
+            }
+            .padding(.top, 8)
+        } label: {
+            Text("Details")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .tint(StrandPalette.textPrimary)
+    }
+
     // MARK: - Effort hero (typical effort on a flat Reset card)
 
     /// Design Reset hero for the windowed range: the typical session Effort on the clean flat ring
@@ -753,21 +847,22 @@ struct WorkoutsView: View {
         let strains = rows.compactMap(\.strain)
         let avgStrain = strains.isEmpty ? 0 : strains.reduce(0, +) / Double(strains.count)
         let totalTimeH = rows.compactMap(\.durationS).reduce(0, +) / 3600.0
-        NoopCard(padding: 20, tint: StrandPalette.effortColor) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 24) {
-                    effortHeroGauge(avgStrain: avgStrain, hasData: !strains.isEmpty)
-                    effortHeroStats(rows: rows, effectiveRange: effectiveRange,
-                                    groups: groups, totalTimeH: totalTimeH)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                VStack(alignment: .center, spacing: 16) {
-                    effortHeroGauge(avgStrain: avgStrain, hasData: !strains.isEmpty)
-                    effortHeroStats(rows: rows, effectiveRange: effectiveRange,
-                                    groups: groups, totalTimeH: totalTimeH)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+        if usesCompactSessions {
+            VStack(alignment: .leading, spacing: 20) {
+                effortHeroGauge(avgStrain: avgStrain, hasData: !strains.isEmpty)
+                effortHeroStats(rows: rows, effectiveRange: effectiveRange,
+                                groups: groups, totalTimeH: totalTimeH)
             }
+            .padding(.vertical, 4)
+        } else {
+            HStack(alignment: .center, spacing: 8) {
+                effortHeroGauge(avgStrain: avgStrain, hasData: !strains.isEmpty)
+                    .frame(maxWidth: 168)
+                effortHeroStats(rows: rows, effectiveRange: effectiveRange,
+                                groups: groups, totalTimeH: totalTimeH)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, 8)
         }
     }
 
@@ -777,57 +872,18 @@ struct WorkoutsView: View {
         // counting up over it — the SAME hero language Today's score cells, the Sleep Rest hero and the
         // Trends headline use. The vessel fills to value/max on the user's selected Effort scale; the big
         // number is the same `effortDisplay` read-out the old ring showed.
-        let diameter: CGFloat = 168
         let scaleMax: Double = effortScale == .whoop ? 21 : 100
         let displayValue = UnitFormatter.effortValue(avgStrain, scale: effortScale)
         let fraction = max(0, min(1, displayValue / scaleMax))
-        VStack(spacing: 18) {
-            Text("TYPICAL EFFORT")
-                .font(StrandFont.overline).tracking(StrandFont.overlineTracking)
-                .foregroundStyle(StrandPalette.effortColor)
-            if hasData {
-                ZStack {
-                    // Hero vessel → animated (this is one of the page's live gauges, like the Sleep Rest
-                    // hero and the Today score cells). Reduce-Motion falls back to the static frame inside
-                    // LiquidVessel itself.
-                    LiquidVessel(value: fraction, tint: StrandPalette.effortColor, animated: true)
-                        .frame(width: diameter, height: diameter)
-                    VStack(spacing: 0) {
-                        // `displayValue` is already on the selected scale (0–100 or 0–21), so the count-up
-                        // interpolates it straight to one decimal — no re-scaling in the format closure.
-                        CountUpText(
-                            value: displayValue,
-                            format: { String(format: "%.1f", $0) },
-                            font: StrandFont.rounded(46),
-                            color: StrandPalette.textPrimary
-                        )
-                        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
-                        Text(effortScale == .whoop ? "of 21" : "of 100")
-                            .font(StrandFont.caption)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                    }
-                    .allowsHitTesting(false)   // taps fall through to the vessel → splash
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(String(localized: "Typical effort \(UnitFormatter.effortDisplay(avgStrain, scale: effortScale))"))
-            } else {
-                // No strain data in the window — an empty vessel (posed, no fill) with a centred "No data",
-                // the honest liquid analogue of the old empty ring.
-                ZStack {
-                    LiquidVessel(value: 0, tint: StrandPalette.effortColor, animated: false)
-                        .frame(width: diameter, height: diameter)
-                    Text("No data")
-                        .font(StrandFont.headline)
-                        .foregroundStyle(StrandPalette.textSecondary)
-                        .lineLimit(1).minimumScaleFactor(0.7).fixedSize()
-                        .allowsHitTesting(false)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(String(localized: "Typical effort, no data"))
-            }
-        }
+        NoopCircleChart(title: "How hard",
+                        caption: hasData ? (effortScale == .whoop ? "of 21" : "of 100") : "No data",
+                        value: hasData ? displayValue : nil,
+                        fraction: fraction,
+                        diameter: usesCompactSessions ? 96 : 120,
+                        format: { String(format: "%.1f", $0) })
+            .accessibilityLabel(hasData
+                ? String(localized: "How hard \(UnitFormatter.effortDisplay(avgStrain, scale: effortScale))")
+                : String(localized: "How hard, no data"))
     }
 
     @ViewBuilder
@@ -835,7 +891,7 @@ struct WorkoutsView: View {
                                  groups: [SportGroup], totalTimeH: Double) -> some View {
         let modal = modalSport(from: groups)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Effort this \(effectiveRange.heroWord)")
+            Text("How hard this \(effectiveRange.heroWord)")
                 .font(StrandFont.headline)
                 .foregroundStyle(StrandPalette.textPrimary)
             HStack(spacing: NoopMetrics.gap) {
@@ -1208,8 +1264,7 @@ struct WorkoutsView: View {
     private func sessionsSection(rows: [WorkoutRow]) -> some View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
             HStack(alignment: .firstTextBaseline) {
-                SectionHeader("All Sessions",
-                              overline: "Log",
+                SectionHeader("Activities",
                               trailing: String(localized: "\(rows.count) total"))
                 selectPill(rows: rows)
             }
@@ -1334,15 +1389,9 @@ struct WorkoutsView: View {
     /// existing ••• menu, and (in selection mode) a leading checkmark / lock glyph.
     @ViewBuilder
     private func compactSessionsList(rows: [WorkoutRow]) -> some View {
-        LazyVStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { idx, row in
+        LazyVStack(spacing: 8) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 compactSessionRow(row)
-                    .background(idx % 2 == 1
-                                ? StrandPalette.surfaceInset.opacity(0.4)
-                                : Color.clear)
-                if idx != rows.count - 1 {
-                    Divider().overlay(StrandPalette.hairline.opacity(0.5))
-                }
             }
         }
     }
@@ -1499,42 +1548,29 @@ struct WorkoutsView: View {
                 openDetail(row)
             }
         } label: {
-            HStack(spacing: 12) {
-                if selectionMode {
-                    compactSelectionGlyph(selectable: selectable, isSelected: isSelected)
-                }
-                Image(systemName: sportIcon(row.sport))
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(StrandPalette.textSecondary)
-                    .frame(width: 22)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) {
+            NoopSmallCard {
+                HStack(alignment: .center, spacing: 12) {
+                    if selectionMode {
+                        compactSelectionGlyph(selectable: selectable, isSelected: isSelected)
+                    } else {
+                        WorkoutTypeIcon(workoutType: WorkoutSource.displaySport(row.sport), size: 18, weight: .semibold)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(WorkoutSource.displaySport(row.sport))
-                            .font(StrandFont.subhead)
+                            .font(StrandFont.body)
                             .foregroundStyle(StrandPalette.textPrimary)
                             .lineLimit(1)
-                        Spacer(minLength: 0)
-                        Text(Self.effortCellLabel(strain: row.strain, scale: effortScale))
-                            .font(StrandFont.number(15))
-                            .foregroundStyle(row.strain != nil ? StrandPalette.effortColor : StrandPalette.textTertiary)
+                        Text(activityDetail(row))
+                            .font(StrandFont.footnote)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                            .lineLimit(1)
                     }
-                    Text(compactRowSubtitle(row))
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.textTertiary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                sourceBadge(row.source)
-                // Reserve the ••• column width inside the label; the interactive Menu is overlaid on top
-                // (below) so it captures its own taps instead of being swallowed by the row button (#318).
-                if !selectionMode {
-                    Color.clear.frame(width: ColWidth.action)
+                    Spacer(minLength: 8)
+                    if !selectionMode {
+                        Color.clear.frame(width: ColWidth.action)
+                    }
                 }
             }
-            .padding(.horizontal, NoopMetrics.cardPadding)
-            .frame(minHeight: 56)
-            .contentShape(Rectangle())
         }
         .buttonStyle(LiquidPressStyle())
         // Visible per-row ••• actions (#1/#318), layered at the trailing edge over its reserved column.
@@ -1579,6 +1615,21 @@ struct WorkoutsView: View {
     }
 
     /// The compact row's second line: "d MMM · HH:mm–HH:mm · 45m · 388 kcal · 118 bpm", nil fields omitted.
+    private func activityDetail(_ row: WorkoutRow) -> String {
+        let number = WorkoutCatalog.activityNumber(
+            sport: row.sport, steps: row.steps, distanceM: row.distanceM,
+            kcal: row.energyKcal, avgHr: row.avgHr, system: distanceUnitSystem)
+        let minutes = activityMinutes(row)
+        return number == "—" ? minutes : "\(number) · \(minutes)"
+    }
+
+    private func activityMinutes(_ row: WorkoutRow) -> String {
+        let secs = row.durationS ?? Double(max(row.endTs - row.startTs, 0))
+        let mins = max(Int(secs / 60), 0)
+        if mins >= 60 { return "\(mins / 60)h \(mins % 60)m" }
+        return "\(mins) min"
+    }
+
     private func compactRowSubtitle(_ row: WorkoutRow) -> String {
         var parts: [String] = [dateLabel(row.startTs), timeRangeLabel(row.startTs, row.endTs)]
         if let d = durationLabelOrNil(row.durationS) { parts.append(d) }

@@ -556,6 +556,13 @@ struct TodayView: View {
         let base = Repository.logicalDay(Date())
         return Calendar.current.date(byAdding: .day, value: -selectedDayOffset, to: base) ?? base
     }
+    // Strap count, then this day's phone steps, then the motion estimate. Same order as the steps tile.
+    private var personalStepsToday: Int? {
+        if let steps = displayDay?.steps { return steps }
+        if let apple = appleDays.last(where: { $0.day == selectedDayKey })?.steps { return apple }
+        return stepsEstByDay[selectedDayKey]
+    }
+
     /// The day key the day-scoped read-outs (Rest score, HR window, sleep band) key on. At offset 0 it
     /// follows `repo.today?.day` so it tracks the row the resolver actually surfaces, including the
     /// non-UTC pre-04:00 case (#304) where Today is the LOCAL-calendar-day row, not the logical-day one.
@@ -1302,7 +1309,7 @@ struct TodayView: View {
                 // they can change the day by swiping across or tapping here. fixedSize makes it claim its own
                 // width so a tight top bar never compresses it, and the trailing icon cluster keeps its room.
                 Text(dayNavHint ?? dayNavDateText)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold, design: .default))
                     .foregroundStyle(dayNavHint != nil ? StrandPalette.accent : StrandPalette.textPrimary)
                     .lineLimit(1)
                     .fixedSize()
@@ -1345,7 +1352,7 @@ struct TodayView: View {
                         .overlay(alignment: .topTrailing) {
                             if updateStore.unreadCount > 0 {
                                 Text("\(min(updateStore.unreadCount, 99))")
-                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                                    .font(.system(size: 9, weight: .bold, design: .default))
                                     .monospacedDigit()
                                     .foregroundStyle(StrandPalette.goldDeepText)
                                     .padding(.horizontal, 3.5).padding(.vertical, 1)
@@ -1358,18 +1365,6 @@ struct TodayView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Updates")
-                // Quick-action + (the accented primary, gold, same 36 size as the rest).
-                Button { router.requestQuickActions() } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(StrandPalette.goldDeepText)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(StrandPalette.accent))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Quick actions")
-                .accessibilityHint("Start a workout, log your journal, or breathe")
                 // Menu (Settings), the avatar, same 36 size.
                 Button { showSettings = true } label: {
                     ProfileAvatarView(imageData: profile.avatarImageData, size: 36)
@@ -1423,7 +1418,7 @@ struct TodayView: View {
                 .overlay(alignment: .topTrailing) {
                     if updateStore.unreadCount > 0 {
                         Text("\(min(updateStore.unreadCount, 99))")
-                            .font(.system(size: 9, weight: .bold, design: .rounded))
+                            .font(.system(size: 9, weight: .bold, design: .default))
                             .monospacedDigit()
                             .foregroundStyle(StrandPalette.goldDeepText)
                             // Fixed 14pt square + Circle() = a true CIRCLE on both platforms, kept INSIDE
@@ -1492,6 +1487,16 @@ struct TodayView: View {
                 // #2467 wanted Today's Start to arrive WITH the recording-plus-coaching merge, and only the
                 // button was built, so Today held both of the entry points the report was about.
                 ActiveWorkoutIndicatorSection()
+                if selectedDayOffset == 0 {
+                    PersonalTodayCard(steps: personalStepsToday,
+                                     sleepMinutes: displayDay?.totalSleepMin.map { Int($0.rounded()) },
+                                     workoutKcal: FoodLog.workoutKcal(workouts.map { WorkoutEnergy(startTs: $0.startTs, kcal: $0.energyKcal) },
+                                                                      day: PersonalDay.todayKey()),
+                                     strain: effortStrain(displayDay),
+                                     sessionStrains: workouts.compactMap(\.strain),
+                                     recovery: displayDay?.recovery,
+                                     caloriesOut: displayDay?.activeKcalEst)
+                }
                 // The "still building" and "new here?" prompts are about getting today's scores going,
                 // so they stay anchored to today rather than reappearing on every navigated past day.
                 if selectedDayOffset == 0 && repo.today?.recovery == nil {
@@ -3215,7 +3220,7 @@ struct TodayView: View {
             // `provenanceKey` spells the same string the route does and stays a literal on purpose: it
             // asks which SOURCE won this day, not which catalog entry to open. See `HeroRingMetric`.
             heroRingColumn(section: .rest, domain: .rest, provenanceKey: "sleep_performance",
-                           detailRoute: .metric(HeroRingMetric.rest),
+                           detailRoute: .sleep,
                            caption: restIsPendingSync ? "Pending sync" : nil,
                            captionWidth: ring) { restRing(diameter: ring) }
         }

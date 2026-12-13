@@ -98,7 +98,38 @@ public enum NoopMetrics {
 
 // MARK: - Screen padding
 
+/// A rounded hairline field. Parents apply it once and every text field inside picks it up.
+public struct NoopFieldStyle: TextFieldStyle {
+    public init() {}
+
+    public func _body(configuration: TextField<Self._Label>) -> some View {
+        configuration
+            .font(StrandFont.body)
+            .foregroundStyle(StrandPalette.textPrimary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(StrandPalette.textPrimary.opacity(0.22), lineWidth: 1)
+            )
+    }
+}
+
 public extension View {
+    /// Sheet canvas in the same family as the page, so a sheet does not open on a different gray.
+    @ViewBuilder
+    func noopSheetCanvas() -> some View {
+        #if os(iOS)
+        if #available(iOS 16.4, *) {
+            self.textFieldStyle(NoopFieldStyle()).presentationBackground(StrandPalette.surfaceBase)
+        } else {
+            self.textFieldStyle(NoopFieldStyle())
+        }
+        #else
+        self
+        #endif
+    }
+
     /// Apply the canonical horizontal page gutter (`NoopMetrics.screenHPadding`). The single
     /// source of truth for left/right screen margins — use this instead of a literal padding so
     /// every screen lines up to the same edge.
@@ -110,6 +141,17 @@ public extension View {
 // MARK: - iOS sheet presentation idiom
 
 #if os(iOS)
+private struct SheetCanvasModifier: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) {
+            content.textFieldStyle(NoopFieldStyle()).presentationBackground(StrandPalette.surfaceBase)
+        } else {
+            content.textFieldStyle(NoopFieldStyle())
+        }
+    }
+}
+
 public extension View {
     /// The house iOS sheet idiom: the drag indicator (the touch affordance that says
     /// "swipe to dismiss") plus detents. macOS sheets are free-floating windows and must
@@ -120,11 +162,36 @@ public extension View {
         self
             .presentationDragIndicator(.visible)
             .presentationDetents(largeFirst ? [.large] : [.medium, .large])
+            .modifier(SheetCanvasModifier())
     }
+}
+#else
+public extension View {
+    func noopSheetPresentation(largeFirst: Bool) -> some View { self }
 }
 #endif
 
 // MARK: - Surface
+
+/// A small rounded row: hairline ink, no fill, the same shape as a button.
+public struct NoopSmallCard<Content: View>: View {
+    @ViewBuilder private var content: () -> Content
+
+    public init(@ViewBuilder content: @escaping () -> Content) {
+        self.content = content
+    }
+
+    public var body: some View {
+        content()
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(StrandPalette.textPrimary.opacity(0.35), lineWidth: 1)
+            )
+    }
+}
 
 /// The one card surface — now the Bevel frosted card. PUBLIC API is unchanged
 /// (padding + content); an optional `tint` was ADDED (defaulted) so callers can opt
@@ -219,8 +286,7 @@ public struct StatTile<Accessory: View>: View {
     public var body: some View {
         // The tile borrows its accent as a faint card wash, so each metric tile reads as
         // part of its colour world while staying legible on the deep blue-black.
-        NoopCard(padding: 14, tint: accent) {
-            VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
                 // Header row: the metric label, and (right-aligned) the optional accessory laid out in
                 // flow so it reserves its own space rather than floating over the value below (#495).
                 HStack(alignment: .top, spacing: 4) {
@@ -249,7 +315,10 @@ public struct StatTile<Accessory: View>: View {
                         .padding(.top, 2)
                 }
             }
-        }
+            .padding(.vertical, 8)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(StrandPalette.textPrimary.opacity(0.12)).frame(height: 1)
+            }
         // A FLOOR, not a fixed height: a sparkline tile's content exceeds the 96pt base and must be
         // allowed to grow rather than clip. maxHeight: .infinity lets a caller that DOES hand this tile a
         // bounded height (e.g. the Key Metrics grid pins every cell to NoopMetrics.keyMetricTileHeight)
@@ -474,8 +543,8 @@ public struct SegmentedPillControl<T: Hashable>: View {
                         // Range selection stays deliberately neutral so the control works above charts
                         // from every metric colour world without borrowing their green/blue/amber tint.
                         // Disabled segments drop to a fainter tertiary so the lock reads at a glance.
-                        .foregroundStyle(sel ? StrandPalette.textPrimary
-                                             : StrandPalette.textTertiary.opacity(enabled ? 1 : 0.35))
+                        .foregroundStyle(sel ? StrandPalette.surfaceBase
+                                             : StrandPalette.textPrimary.opacity(enabled ? 1 : 0.35))
                         // Fill the segment height so the selected pill has EQUAL margins to the track
                         // on every side. (The old compact pill inside a taller 44pt touch frame left
                         // more vertical margin than horizontal — it read as off-centre.)
@@ -485,22 +554,8 @@ public struct SegmentedPillControl<T: Hashable>: View {
                         .padding(.horizontal, equalWidth ? NoopMetrics.space1 : 9)
                         .background {
                             if sel {
-                                let selectedShape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                selectedShape
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [NoopVisualStyle.surfaceTop, NoopVisualStyle.surface],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        )
-                                    )
-                                    .overlay(
-                                        selectedShape.strokeBorder(
-                                            NoopVisualStyle.borderHighlight.opacity(0.62),
-                                            lineWidth: 0.75
-                                        )
-                                    )
-                                    .shadow(color: .black.opacity(0.20), radius: 4, x: 0, y: 2)
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(StrandPalette.textPrimary)
                             }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -516,25 +571,8 @@ public struct SegmentedPillControl<T: Hashable>: View {
         .padding(3)
         .frame(maxWidth: equalWidth ? .infinity : nil)
         .background {
-            let trackShape = RoundedRectangle(cornerRadius: 13, style: .continuous)
-            trackShape
-                .fill(
-                    LinearGradient(
-                        colors: [NoopVisualStyle.inset, NoopVisualStyle.canvas.opacity(0.78)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .overlay(
-                    trackShape.strokeBorder(
-                        LinearGradient(
-                            colors: [NoopVisualStyle.borderHighlight.opacity(0.48), NoopVisualStyle.border],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.8
-                    )
-                )
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(StrandPalette.textPrimary.opacity(0.22), lineWidth: 1)
         }
     }
 }
@@ -548,7 +586,7 @@ public struct SourceBadge: View {
         // `.frame(height:)` centres its content by default, so the label sits mid-capsule for free. Noted
         // because the Android twin pinned the same 18 with `heightIn` applied to the label itself, which
         // top-aligns — same number, different render. That one is matched to this, not the reverse.
-        Text(text).textCase(.uppercase).font(.system(size: 10, weight: .semibold, design: .rounded)).tracking(0.5)
+        Text(text).textCase(.uppercase).font(.system(size: 10, weight: .semibold, design: .default)).tracking(0.5)
             .padding(.horizontal, 9).frame(height: NoopMetrics.sourceBadgeHeight)
             .background(tint.opacity(0.16), in: Capsule(style: .continuous))
             .foregroundStyle(tint)

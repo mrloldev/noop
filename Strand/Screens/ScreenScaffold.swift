@@ -49,7 +49,7 @@ struct ScreenScaffold<Content: View, Trailing: View>: View {
             // Unified side margins matching the floating navigation bar so every page's cards + header line up
             // to the same edges (2026-07-02); macOS keeps the classic 28 in the #else branch.
             .padding(.horizontal, NoopMetrics.screenHPadding)
-            .padding(.top, 24)
+            .padding(.top, 8)
             // The tab bar floats over the scroll content, so the last card sat hidden behind it.
             // Reserve extra bottom scroll room so every screen's final card clears the floating bar.
             .padding(.bottom, NoopMetrics.tabBarClearance)
@@ -73,13 +73,22 @@ struct ScreenScaffold<Content: View, Trailing: View>: View {
         // the scroll content — edge-to-edge under the status bar. The scene is CONFINED to the header+hero
         // band (see SceneScreenBackground.height) so it fades out ABOVE the dashboard cards, which then sit
         // on the opaque canvas and stay fully legible (2026-06-23: cards were "losing the data").
+        .textFieldStyle(NoopFieldStyle())
         .background(alignment: .top) {
             ZStack(alignment: .top) {
                 StrandPalette.surfaceBase
+                #if !os(iOS)
                 topBackground
+                #endif
             }
             .ignoresSafeArea()
         }
+        #if os(iOS)
+        .modifier(ScaffoldNavigationTitle(title: title, subtitle: subtitle))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { trailing() }
+        }
+        #endif
         .modifier(RefreshableIfNeeded(onRefresh: onRefresh))
         #if os(macOS)
         // The mac window toolbar's default vibrant material washed the top of the liquid day-of-sky WHITE
@@ -100,18 +109,45 @@ struct ScreenScaffold<Content: View, Trailing: View>: View {
     /// trailing `ForEach` (Intelligence "ALL") builds cards on demand instead of all at once. The
     /// alignment/spacing/header are identical in both branches, so the non-lazy path is byte-for-byte
     /// the previous layout. `@ViewBuilder` lets the two stack types resolve to one opaque return.
+    /// iOS 26 draws the title in the navigation bar. An empty header inside the stack still
+    /// consumed a spacing slot and pushed the first row down.
+    private var showsInScrollHeader: Bool {
+        #if os(iOS)
+        if #available(iOS 26.0, *) { return false }
+        return subtitle != nil
+        #else
+        return title != nil || subtitle != nil
+        #endif
+    }
+
     @ViewBuilder private var column: some View {
         if lazy {
-            LazyVStack(alignment: .leading, spacing: 20) {
-                if title != nil || subtitle != nil { header }
+            LazyVStack(alignment: .leading, spacing: 16) {
+                if showsInScrollHeader { scaffoldHeader }
                 content()
             }
         } else {
-            VStack(alignment: .leading, spacing: 20) {
-                if title != nil || subtitle != nil { header }
+            VStack(alignment: .leading, spacing: 16) {
+                if showsInScrollHeader { scaffoldHeader }
                 content()
             }
         }
+    }
+
+    @ViewBuilder private var scaffoldHeader: some View {
+        #if os(iOS)
+        if let subtitle {
+            if #available(iOS 26.0, *) {
+                EmptyView()
+            } else {
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        #else
+        if title != nil || subtitle != nil { header }
+        #endif
     }
 
     private var header: some View {
@@ -143,6 +179,31 @@ extension ScreenScaffold where Trailing == EmptyView {
     }
 }
 
+#if os(iOS)
+/// Puts the scaffold title in the navigation bar. On iOS 26 the subtitle goes there too, which is
+/// why the in-scroll header hides it on that release.
+private struct ScaffoldNavigationTitle: ViewModifier {
+    let title: LocalizedStringKey?
+    let subtitle: LocalizedStringKey?
+
+    func body(content: Content) -> some View {
+        if let title {
+            if let subtitle {
+                if #available(iOS 26.0, *) {
+                    content.navigationTitle(title).navigationSubtitle(subtitle)
+                } else {
+                    content.navigationTitle(title)
+                }
+            } else {
+                content.navigationTitle(title)
+            }
+        } else {
+            content
+        }
+    }
+}
+#endif
+
 /// Applies `.refreshable` only when a refresh hook is provided. A ViewModifier (rather than an
 /// inline `if`) keeps the two branches the same opaque type, and means nil callers — every macOS
 /// screen — never attach the modifier at all.
@@ -161,23 +222,21 @@ private struct RefreshableIfNeeded: ViewModifier {
 /// icon-anchored card so an empty screen reads as an intentional state rather than a stray text box.
 struct ComingSoon: View {
     let what: LocalizedStringKey
-    var symbol: String = "sparkles"
+    var symbol: String = "hourglass"
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Not enough history")
                 .font(StrandFont.headline)
-                .foregroundStyle(StrandPalette.accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Coming together")
-                    .font(StrandFont.headline).foregroundStyle(StrandPalette.textPrimary)
-                Text(what)
-                    .font(StrandFont.body).foregroundStyle(StrandPalette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+                .foregroundStyle(StrandPalette.textPrimary)
+            Text(what)
+                .font(StrandFont.body)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .frostedCardSurface()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(symbol)
     }
 }
 
@@ -221,7 +280,7 @@ func relativeAgo(_ epochSeconds: TimeInterval,
 struct DataPendingNote: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey
-    var symbol: String = "sparkles"
+    var symbol: String = "hourglass"
 
     var body: some View {
         StrandCard(padding: 20) {

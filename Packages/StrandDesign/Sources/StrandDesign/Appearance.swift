@@ -109,33 +109,9 @@ public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
 
     public static func resolve(_ raw: String) -> AccentColor { AccentColor(rawValue: raw) ?? .mint }
 
-    /// The chrome accent. `.custom` resolves the stored hex at read time.
-    public var accent: Color {
-        switch self {
-        case .mint:      return NoopVisualStyle.mint
-        case .whoopBlue: return Color(light: "#234F9E", dark: "#60A0E0")
-        case .custom:    return Color(hex: StrandPalette.customAccentHex)
-        }
-    }
-
-    /// The brighter hover/pressed accent. For `.custom` it is the chosen colour lightened toward white.
-    public var accentHover: Color {
-        switch self {
-        case .mint:      return NoopVisualStyle.mintGlow
-        case .whoopBlue: return Color(light: "#3A6FC0", dark: "#8FBEEC")
-        case .custom:    return AccentColor.lighten(StrandPalette.customAccentHex)
-        }
-    }
-
-    /// A low-opacity tint of the accent for muted fills (chips, selected rows). Translucent so it
-    /// composites over whatever surface is behind it — the same 0.18 the mint world uses.
-    public var accentMuted: Color {
-        switch self {
-        case .mint:      return NoopVisualStyle.mintDeep.opacity(0.18)
-        case .whoopBlue: return Color(light: "#234F9E", dark: "#60A0E0").opacity(0.18)
-        case .custom:    return Color(hex: StrandPalette.customAccentHex).opacity(0.18)
-        }
-    }
+    public var accent: Color { NoopVisualStyle.primaryText }
+    public var accentHover: Color { NoopVisualStyle.primaryText }
+    public var accentMuted: Color { NoopVisualStyle.primaryText.opacity(0.12) }
 
     public var focusRing: Color { accent }
 

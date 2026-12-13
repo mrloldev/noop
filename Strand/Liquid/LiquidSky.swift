@@ -67,14 +67,6 @@ func liquidSkyAt(_ hour: Double, light: Bool = false) -> (top: Color, mid: Color
             lerp(a.stars, b.stars, t), lerp(a.warm, b.warm, t))
 }
 
-/// A precomputed quiet star field (positions fixed; only the count that render
-/// depends on how starry the hour is).
-private struct LiquidStar { let x, y, z, ph, sp: Double }
-private let liquidStars: [LiquidStar] = (0..<70).map { _ in
-    LiquidStar(x: .random(in: 0...1), y: .random(in: 0...0.78), z: .random(in: 0...1),
-               ph: .random(in: 0..<7), sp: 0.2 + .random(in: 0..<0.5))
-}
-
 /// A star's opacity: the hour's star amount times its depth-scaled base (nearer is brighter) plus its twinkle
 /// (0...1, a sharp flare). Both renders draw with it.
 func liquidStarOpacity(stars: Double, depth: Double, twinkle: Double) -> Double {
@@ -183,26 +175,12 @@ struct LiquidSky: View {
                     .init(color: S.mid, location: 0.5),
                     .init(color: S.hor, location: 0.9)]),
                                        startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: h)))
-        // slow breath of light low in the sky
-        let breathe = 0.5 + 0.5 * sin(now * 0.22)
-        ctx.fill(Path(CGRect(x: 0, y: h * 0.45, width: w, height: h * 0.55)),
-                 with: .linearGradient(Gradient(colors: [.white.opacity(0), .white.opacity(0.05 + breathe * 0.03)]),
-                                       startPoint: CGPoint(x: 0, y: h * 0.45), endPoint: CGPoint(x: 0, y: h)))
+        _ = now
         if S.warm > 0.01 {
             let warm = Color(.sRGB, red: 1, green: 200/255, blue: 120/255, opacity: 1)
             ctx.fill(Path(CGRect(x: 0, y: h * 0.55, width: w, height: h * 0.45)),
                      with: .linearGradient(Gradient(colors: [warm.opacity(0), warm.opacity(S.warm * 0.10)]),
                                            startPoint: CGPoint(x: 0, y: h * 0.55), endPoint: CGPoint(x: 0, y: h)))
-        }
-        // stars
-        if liquidSkyHasVisibleStars(S.stars) {
-            for s in liquidStars {
-                let tw = pow(max(0, sin(s.ph + now * s.sp)), 6)
-                let o = liquidStarOpacity(stars: S.stars, depth: s.z, twinkle: tw)
-                if o < liquidStarMinOpacity { continue }
-                let sz = 0.6 + s.z * 0.8
-                ctx.fill(Path(CGRect(x: s.x * w, y: s.y * h, width: sz, height: sz)), with: .color(.white.opacity(o)))
-            }
         }
         // Settle into the page: a long fade to the theme's surfaceBase over the lower half so the sky
         // dissolves seamlessly into the body — no hard cut (the light-mode dark→white slam is gone).
@@ -282,15 +260,6 @@ struct LiquidSkyStatic: View {
                         .init(color: S.mid, location: 0.5),
                         .init(color: S.hor, location: 0.9)]),
                                            startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: hh)))
-            if liquidSkyHasVisibleStars(S.stars) {
-                for s in liquidStars {
-                    let o = liquidStarOpacity(stars: S.stars, depth: s.z, twinkle: 0)
-                    if o < liquidStarMinOpacity { continue }
-                    let sz = 0.6 + s.z * 0.8
-                    ctx.fill(Path(CGRect(x: s.x * w, y: s.y * hh, width: sz, height: sz)),
-                             with: .color(.white.opacity(o)))
-                }
-            }
             ctx.fill(Path(CGRect(x: 0, y: hh * 0.45, width: w, height: hh * 0.55)),
                      with: .linearGradient(Gradient(colors: [settle.opacity(0), settle.opacity(settleStrength)]),
                                            startPoint: CGPoint(x: 0, y: hh * 0.45), endPoint: CGPoint(x: 0, y: hh)))

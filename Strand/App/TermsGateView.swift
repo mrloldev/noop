@@ -83,17 +83,20 @@ struct TermsGateView: View {
                     .fill(StrandPalette.hairline)
                     .frame(height: 1)
 
-                Button(action: onAccept) {
-                    Text("Accept & Continue")
-                        .font(StrandFont.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
+                VStack(alignment: .leading, spacing: 10) {
+                    if !allChecked {
+                        Text("Scroll to the statements and confirm each one.")
+                            .font(StrandFont.footnote)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                    }
+                    Button(action: onAccept) {
+                        Text(allChecked ? "Accept & Continue" : "Confirm each statement")
+                    }
+                    .buttonStyle(NoopButtonStyle(.primary, fullWidth: true))
+                    .disabled(!allChecked)
+                    .keyboardShortcut(.defaultAction)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(StrandPalette.accent)
-                .disabled(!allChecked)
-                .keyboardShortcut(.defaultAction)
-                .padding(26)
+                .padding(20)
             }
             .frame(maxWidth: 560, maxHeight: 720)
         }

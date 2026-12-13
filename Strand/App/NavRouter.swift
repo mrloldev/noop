@@ -53,6 +53,12 @@ final class NavRouter: ObservableObject {
     /// Set when a screen's top-bar "+" asks the shell to open the quick-action sheet (the sheet lives
     /// in the iOS shell). The shell presents it, then resets this to false.
     @Published var quickActionsRequested = false
+    /// iOS shell switches to the Foods tab. Other shells ignore it.
+    @Published var foodsTabRequested = false
+    /// iOS shell switches to the Workout tab.
+    @Published var workoutTabRequested = false
+    /// iOS shell switches to the Profile tab.
+    @Published var profileTabRequested = false
 
     /// One-shot: `LiveView` reads this on appear to present the in-exercise screen for an already-running
     /// workout (routing alone only reaches the Live root), then clears it. A normal Live visit is
@@ -63,6 +69,9 @@ final class NavRouter: ObservableObject {
 
     /// Ask the shell to open the quick-action sheet (Live HR · workout · journal · breathe).
     func requestQuickActions() { quickActionsRequested = true }
+    func requestFoods() { foodsTabRequested = true }
+    func requestWorkout() { workoutTabRequested = true }
+    func requestProfile() { profileTabRequested = true }
 
     /// Ask the shell to open the Devices manager (pair / switch bands). The shell decides how.
     func openDevices() { requestedDestination = .devices }

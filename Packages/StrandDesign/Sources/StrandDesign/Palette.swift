@@ -5,6 +5,18 @@ import SwiftUI
 public extension Color {
     /// Parse a hex string ("#0B0D12" / "0B0D12" RGB, or "#AARRGGBB"/"RRGGBBAA" RGBA) to sRGB
     /// components in 0...1. Shared by `Color(hex:)` and the dynamic `Color(light:dark:)` provider.
+    static func monochrome(_ c: (r: Double, g: Double, b: Double, a: Double), dark: Bool) -> (r: Double, g: Double, b: Double, a: Double) {
+        let lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+        let chroma = max(c.r, c.g, c.b) - min(c.r, c.g, c.b)
+        if chroma > 0.08 {
+            return dark ? (1, 1, 1, c.a) : (0, 0, 0, c.a)
+        }
+        if lum >= 0.82 { return (1, 1, 1, c.a) }
+        if lum <= 0.12 { return (0, 0, 0, c.a) }
+        let alpha = c.a * (dark ? max(0.55, lum) : max(0.45, 1 - lum))
+        return dark ? (1, 1, 1, alpha) : (0, 0, 0, alpha)
+    }
+
     static func sRGBComponents(hex: String) -> (r: Double, g: Double, b: Double, a: Double) {
         let raw = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var int: UInt64 = 0
@@ -47,7 +59,12 @@ public extension Color {
         // One declaration rather than two `let`s: watchOS resolves straight to the dark hex, so a separate
         // `lightComponents` would be unused on that platform and warn. A pair that is always read as a
         // whole has no such half.
-        let components = (light: Color.sRGBComponents(hex: light), dark: Color.sRGBComponents(hex: dark))
+        let parsed = (light: Color.sRGBComponents(hex: light), dark: Color.sRGBComponents(hex: dark))
+        // Every token resolves to black or white. A chromatic source becomes solid ink.
+        // A gray source keeps its weight as ink at a reduced alpha, so a second line of type
+        // still reads without introducing another color.
+        let components = (light: Color.monochrome(parsed.light, dark: false),
+                          dark: Color.monochrome(parsed.dark, dark: true))
         #if os(watchOS)
         // watchOS has no UITraitCollection / dynamic-provider UIColor, and our watch app is effectively
         // always dark, so a token resolves straight to its dark hex. No per-scheme plumbing on the wrist.

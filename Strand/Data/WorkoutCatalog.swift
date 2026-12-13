@@ -143,6 +143,8 @@ enum WorkoutCatalog {
         Sport(name: "Parkour", isDistanceSport: false),
         Sport(name: "Polo", isDistanceSport: false),
         Sport(name: "Skydiving", isDistanceSport: false),
+        // Board sport on the water. GPS stays off, matching every other Android EXTRA sport.
+        Sport(name: "Windsurfing", isDistanceSport: false),
         Sport(name: "Other", isDistanceSport: false),
     ]
 
@@ -178,5 +180,40 @@ enum WorkoutCatalog {
     static func isOnFoot(_ sportName: String) -> Bool {
         let q = sportName.trimmingCharacters(in: .whitespaces)
         return onFootSportNames.contains { $0.caseInsensitiveCompare(q) == .orderedSame }
+    }
+
+    /// The one number an activity card shows. Walking is steps. Distance sports are distance.
+    /// A gym-style session is calories, then heart rate.
+    static func activityNumber(sport: String, steps: Int?, distanceM: Double?,
+                                kcal: Double?, avgHr: Int?, system: UnitSystem) -> String {
+        let name = WorkoutSource.displaySport(sport)
+        if isWalk(name) {
+            if let steps, steps > 0 { return grouped(steps) }
+            return "—"
+        }
+        if prefersDistance(name), let distanceM, distanceM > 0 {
+            return UnitFormatter.distanceFromMeters(distanceM, system: system)
+        }
+        if isOnFoot(name), let steps, steps > 0 { return grouped(steps) }
+        if let kcal, kcal > 0 { return grouped(Int(kcal.rounded())) }
+        if let avgHr, avgHr > 0 { return "\(avgHr)" }
+        return "—"
+    }
+
+    private static func isWalk(_ name: String) -> Bool {
+        name.caseInsensitiveCompare("Walking") == .orderedSame
+            || name.caseInsensitiveCompare("Treadmill walk") == .orderedSame
+    }
+
+    private static func prefersDistance(_ name: String) -> Bool {
+        if isWalk(name) { return false }
+        return all.contains { $0.isDistanceSport && $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    private static func grouped(_ value: Int) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = 0
+        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
     }
 }

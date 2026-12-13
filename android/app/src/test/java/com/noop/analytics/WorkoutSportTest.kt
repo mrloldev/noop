@@ -40,6 +40,7 @@ class WorkoutSportTest {
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_GYMNASTICS, typeOf("Cheerleading"))
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_FRISBEE_DISC, typeOf("Disc golf"))
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_SURFING, typeOf("Kiteboarding"))
+        assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_SURFING, typeOf("Windsurfing"))
         // Deliberately generic: no HC type is close enough to claim.
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT, typeOf("Parkour"))
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT, typeOf("Hurling/Camogie"))

@@ -75,11 +75,7 @@ public extension View {
     @ViewBuilder
     func nativeLiquidGlassSearchChrome() -> some View {
         #if os(iOS)
-        if #available(iOS 26.0, *) {
-            self.glassEffect(.regular.interactive(), in: Capsule())
-        } else {
-            self.noopStandardSearchChrome()
-        }
+        self.noopStandardSearchChrome()
         #else
         self.noopStandardSearchChrome()
         #endif
@@ -126,7 +122,8 @@ public extension View {
     @ViewBuilder
     private func noopStandardSearchChrome() -> some View {
         self.background(
-            NoopPanelSurface(cornerRadius: NoopVisualStyle.pillRadius, elevated: false)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(StrandPalette.textPrimary.opacity(0.22), lineWidth: 1)
         )
     }
 }

@@ -26,6 +26,7 @@ public enum KnownWorkoutType: String, CaseIterable, Sendable {
     case jiuJitsu = "Jiu jitsu"
     case judo = "Judo"
     case kiteboarding = "Kiteboarding"
+    case windsurfing = "Windsurfing"
     case motocross = "Motocross"
     case muayThai = "Muay Thai"
     case paintball = "Paintball"
@@ -256,6 +257,9 @@ public enum WorkoutTypeIconography {
             return systemOrCustom("figure.taichi", fallbackSystem: "figure.martial.arts")
         case .kiteboarding:
             return systemOrCustom("wind", fallbackSystem: "figure.surfing")
+        // A boat, so it does not share the surfboard glyph with Surfing.
+        case .windsurfing:
+            return systemOrCustom("sailboat.fill", fallbackSystem: "sailboat")
         case .motocross:
             return systemOrCustom("fuelpump.fill", fallbackSystem: "steeringwheel")
         // Muay Thai: a strike; the three obvious martial symbols are taken.

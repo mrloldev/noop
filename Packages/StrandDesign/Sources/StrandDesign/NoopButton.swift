@@ -34,8 +34,8 @@ public enum NoopButtonKind: Sendable {
 public enum NoopButtonMetrics {
     /// Standard control height (48) — also the source for the min hit target floor.
     public static let height: CGFloat = NoopMetrics.controlHeight
-    /// Corner radius (14) — softer than a card, not a pill.
-    public static let cornerRadius: CGFloat = 14
+    /// A soft corner, closer to a shadcn control than a square or a pill.
+    public static let cornerRadius: CGFloat = 12
     /// Horizontal label inset.
     public static let hPadding: CGFloat = 18
     /// Spacing between a leading icon and the label.
@@ -63,23 +63,23 @@ struct NoopButtonAppearance {
     init(_ kind: NoopButtonKind) {
         switch kind {
         case .primary:
-            fill = StrandPalette.accent
-            label = StrandPalette.goldDeepText   // designated crisp white for text on accent fills
+            fill = StrandPalette.textPrimary
+            label = StrandPalette.surfaceBase
             border = nil
             usesPanelSurface = false
         case .secondary:
+            fill = StrandPalette.surfaceBase
+            label = StrandPalette.textPrimary
+            border = StrandPalette.textPrimary
+            usesPanelSurface = false
+        case .tertiary:
             fill = nil
             label = StrandPalette.textPrimary
             border = nil
-            usesPanelSurface = true
-        case .tertiary:
-            fill = nil
-            label = StrandPalette.accent
-            border = nil
             usesPanelSurface = false
         case .destructive:
-            fill = StrandPalette.statusCritical
-            label = StrandPalette.goldDeepText   // crisp white on the critical fill
+            fill = StrandPalette.textPrimary
+            label = StrandPalette.surfaceBase
             border = nil
             usesPanelSurface = false
         }

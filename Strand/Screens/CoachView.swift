@@ -42,6 +42,11 @@ struct CoachView: View {
     /// #2243: the coach settings, presented as a sheet. See `CoachSettingsView` for why a sheet
     /// rather than a push.
     @State private var showSettings = false
+    /// The Grok card is the short path. Other providers stay one tap away.
+    @State private var showOtherProviders = false
+    #if os(iOS)
+    @ObservedObject private var fitness = FitnessSync.shared
+    #endif
 
     // K4: on-device voice input for the composer (iOS only). macOS gets a no-op stub via
     // `#if os(iOS)` guards — the shared file keeps compiling for both targets.
@@ -59,12 +64,13 @@ struct CoachView: View {
 
     var body: some View {
         ScreenScaffold(title: "Coach",
-                       subtitle: "Ask about your charge, effort, rest and workouts, grounded in your own numbers.",
+                       subtitle: "Questions answered from your own numbers.",
                        // Liquid finish: the same full-bleed day-of-sky backdrop Today + the other liquid
                        // tabs carry, so Coach sits in one atmosphere. Static + non-interactive; the frosted
                        // message/setup cards below sit on the opaque canvas and stay legible.
                        topBackground: liquidScaffoldSky()) {
-            if coach.isConfigured {
+            grokConnector
+            if coach.isConfigured && !coach.usesXAIAPIPreset {
                 connectedHeader
                 transcript
                 if let error = coach.errorText, !error.isEmpty {
@@ -87,7 +93,15 @@ struct CoachView: View {
                 }
                 privacyFootnote
             } else {
-                setupCard
+                if showOtherProviders {
+                    setupCard
+                } else {
+                    Button("Use a different provider") { showOtherProviders = true }
+                        .buttonStyle(.plain)
+                        .font(StrandFont.subhead)
+                        .foregroundStyle(StrandPalette.accent)
+                        .accessibilityLabel("Use a different coach provider")
+                }
             }
         }
         // macOS only. On iOS these actions live in `connectionMenu` instead, because this bar is hidden for
@@ -196,11 +210,50 @@ struct CoachView: View {
 
     // MARK: - Setup (no key yet)
 
+    private var grokConnector: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Grok")
+                .font(StrandFont.title2)
+                .foregroundStyle(StrandPalette.textPrimary)
+            #if os(iOS)
+            Text(fitness.status)
+                .font(StrandFont.body)
+                .foregroundStyle(StrandPalette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !fitness.publicURL.isEmpty {
+                Text(fitness.publicURL)
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textPrimary)
+                    .textSelection(.enabled)
+                Text("Authorization")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                Text("Bearer \(fitness.token)")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textPrimary)
+                    .textSelection(.enabled)
+                NoopButton("Copy connector", systemImage: "doc.on.doc", kind: .primary) {
+                    fitness.copySetup()
+                }
+                Text("In Grok Bot, add a custom connector, choose Remote HTTPS, and paste the address and the Authorization header.")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            #else
+            Text("Open NOOP on the iPhone. The connector address is there.")
+                .font(StrandFont.body)
+                .foregroundStyle(StrandPalette.textPrimary)
+            #endif
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var setupCard: some View {
         StrandCard(padding: 20) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
-                    Image(systemName: "sparkles")
+                    Image(systemName: "text.bubble")
                         .foregroundStyle(StrandPalette.accent)
                         .accessibilityHidden(true)
                     Text("Connect a provider")
@@ -395,7 +448,7 @@ struct CoachView: View {
 
     private var connectedHeader: some View {
         HStack(spacing: 10) {
-            StatePill("\(coach.provider.displayName) · \(coach.model)", tone: .accent, showsDot: true)
+            StatePill("\(coach.connectionTitle)", tone: .accent, showsDot: true)
             Spacer()
             if coach.sending {
                 StatePill("Thinking", tone: .accent, pulsing: true)
